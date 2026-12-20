@@ -1,0 +1,54 @@
+---
+// The Spaces page: one screen, the waitlist form set into it. Dark only.
+import Base from '../../layouts/Base.astro';
+import SignupDialog from '../../components/spaces/SignupDialog.astro';
+import SpacesQuoteTicker from '../../components/spaces/SpacesQuoteTicker.astro';
+import { OSS_ORG_URL, ossLink, readOssStars } from '../../lib/oss-stars';
+import '../../styles/spaces/signup.css';
+import '../../styles/spaces/teaser.css';
+
+const ossSnapshot = Object.values(
+  import.meta.glob<string>('../../data/oss-stars.json', { query: '?raw', import: 'default', eager: true }),
+)[0];
+const oss = ossLink(readOssStars(ossSnapshot));
+const CALL =
+  'https://cal.com/plannotator/workspaces?utm_source=plannotator&utm_medium=website&utm_campaign=founder_call&utm_content=header';
+---
+<Base
+  title="Plannotator Spaces"
+  description="A space for your team and your agents to decide together. Comment in place, settle what's open, and keep who decided, and why, with the work."
+  viewport="width=device-width, initial-scale=1, viewport-fit=cover"
+>
+  <Fragment slot="head">
+    <!-- theme.css holds every transition at 0s until the html element has .transitions-ready. -->
+    <script is:inline>document.documentElement.classList.add("transitions-ready");</script>
+    <meta name="color-scheme" content="dark">
+    <meta name="theme-color" content="#0b0f2c">
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/spaces/r8/fonts/inter-latin-wght-normal.woff2">
+  </Fragment>
+
+  <div class="tz">
+    <header class="tz-nav">
+      <a class="tz-home" href="/workspaces/" aria-label="Plannotator Spaces, home"><img src="/assets/spaces/r8/marks/spaces-icon-violet.svg" width="22" height="22" alt=""><span>Plannotator Spaces</span></a>
+      <nav class="tz-links" aria-label="Main">
+        <a href={OSS_ORG_URL} aria-label={oss.label}>Open source{oss.count !== null && <span class="tz-stars" aria-hidden="true"><svg viewBox="0 0 16 16" width="12" height="12"><path fill="currentColor" d="M8 1.2l2.1 4.3 4.7.7-3.4 3.3.8 4.7L8 12l-4.2 2.2.8-4.7L1.2 6.2l4.7-.7z"/></svg>{oss.count}</span>}</a>
+        <a href={CALL}>Book a call</a>
+      </nav>
+    </header>
+
+    <main class="tz-main">
+      <div class="tz-copy">
+        <h1>A space for your team and your agents to decide together</h1>
+        <p>Put the work in a space, comment in place and settle what's open. An assistant helps your team align, share and shape it, and gets better as you go: who decided, and why, stays with the work.</p>
+      </div>
+
+      <div class="tz-form">
+        <SignupDialog />
+      </div>
+    </main>
+
+    <SpacesQuoteTicker />
+
+    <footer class="tz-ft"><a href="/"><span>Plannotator</span> Spaces</a></footer>
+  </div>
+</Base>

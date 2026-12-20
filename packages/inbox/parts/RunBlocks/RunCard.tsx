@@ -1,0 +1,146 @@
+/**
+ * A `:::run` block's card: the command in mono with Copy, where it runs, and one Run. Pressed, it runs on the
+ * computer that owns the thread (the same card from a phone or a linked machine); its output shows as it comes,
+ * with Stop, then how it ended. Open in terminal is always there: the person's own terminal, in that folder, the
+ * command on that computer's clipboard. A command (or folder) with a hidden character cannot be run or copied, and
+ * the card says why: it knows that from the block itself, before and without the computer's answer.
+ */
+import { useCallback, useRef, useState } from 'react';
+import { inboxRunBlockHidden, type ParsedInboxRun } from '@plannotator/core/inbox-run-blocks';
+import { InlineMarkdown } from '@plannotator/ui/components/InlineMarkdown';
+import { copyTextToClipboard } from '@plannotator/ui/utils/clipboard';
+import { runApi, type RunStateWire } from '../../data/runApi';
+import { refreshRunState } from '../../data/runStore';
+import { Icon } from '../../icons';
+import { useMoreBelow } from './runCardWords';
+import { OpenInTerminalButton, openRunInTerminal, RunHiddenWarning } from './RunCardParts';
+import { RunDetails, RunStatusLine } from './RunDetails';
+
+export function RunCard({ messageId, block, state, agent, cardRef }: { messageId: string; block: ParsedInboxRun; state: RunStateWire | null; agent: string; cardRef?: (element: Element | null) => (() => void) | undefined }) {
+  const view = state?.blocks[block.key] ?? null;
+  const run = state?.runs[block.key] ?? null;
+  const [note, setNote] = useState<string | null>(null);
+  const [copied, setCopied] = useState<'ok' | 'failed' | null>(null);
+  const [pressing, setPressing] = useState(false);
+  // A second press while one is on its way is swallowed (a double click), before React draws anything.
+  const pressingRef = useRef(false);
+  // One button that is Run, then Stop, then Run again: focus stays on it through each change.
+  const mainRef = useRef<HTMLButtonElement>(null);
+  const live = run?.state === 'starting' || run?.state === 'running';
+  const leftRunning = run?.interrupted === 'lost' && run.left_running === true;
+  // Read from the block here, so Copy is never offered for a hidden character while the computer's answer is on its way.
+  const hidden = inboxRunBlockHidden(block);
+  const computer = state?.computer ?? 'your computer';
+  const needs = view?.needs ?? [];
+  const [card, setCard] = useState<HTMLElement | null>(null);
+  const [commandRef, commandMore] = useMoreBelow<HTMLPreElement>(block.command);
+  // Stable, so the store sees each card come on and off screen once, not on every redraw.
+  const sectionRef = useCallback(
+    (element: HTMLElement | null) => {
+      setCard(element);
+      const done = cardRef?.(element);
+      return () => {
+        setCard(null);
+        done?.();
+      };
+    },
+    [cardRef],
+  );
+
+  const act = async (work: () => Promise<unknown>) => {
+    if (pressingRef.current) return;
+    pressingRef.current = true;
+    setPressing(true);
+    setNote(null);
+    try {
+      await work();
+    } catch (failure) {
+      setNote(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      pressingRef.current = false;
+      setPressing(false);
+      await refreshRunState(messageId);
+    }
+  };
+  const start = () => act(() => runApi.start(messageId, block.key, block.command));
+  const stop = () => act(() => runApi.stop(messageId, block.key));
+  const copy = async () => setCopied((await copyTextToClipboard(block.command)) ? 'ok' : 'failed');
+  const terminal = () => act(async () => setNote(await openRunInTerminal(messageId, block, view, computer)));
+
+  const stopping = live || leftRunning;
+  const waiting = needs.length > 0 && !stopping;
+  const unavailable = pressing || waiting;
+  const main = {
+    label: stopping ? 'Stop' : run ? 'Run again' : 'Run',
+    icon: stopping ? 'stop' : run ? 'replay' : 'play',
+    primary: stopping ? !run?.waiting_for_input : !(run?.needs_terminal || waiting),
+  } as const;
+
+  return (
+    <section
+      ref={sectionRef}
+      className="ib-rb"
+      data-run-card={block.key} data-run-state={hidden ? 'refused' : (run?.state ?? 'idle')} aria-label={block.title.replace(/[*_`~]/g, '')}>
+      <div className="ib-rb-head">
+        <Icon name="terminal" />
+        <span className="ib-rb-title">
+          <InlineMarkdown text={block.title} />
+        </span>
+        {run && !hidden && <RunStatusLine run={run} />}
+      </div>
+      {block.why && (
+        <p className="ib-rb-why">
+          <InlineMarkdown text={block.why} />
+        </p>
+      )}
+      {hidden ? (
+        <RunHiddenWarning block={block} hidden={hidden} agent={agent} />
+      ) : (
+        <>
+          <div className="ib-rb-cmdrow">
+            <pre className="ib-rb-cmd" ref={commandRef} data-run-command="" data-more={commandMore ? '' : undefined} tabIndex={0} aria-label="Command">
+              {block.command}
+            </pre>
+            <button type="button" className="ib-btn ib-ghost ib-sm ib-rb-copy" onClick={() => void copy()} data-run-copy="">
+              <Icon name={copied === 'ok' ? 'check' : 'copy'} />
+              {copied === 'ok' ? 'Copied' : copied === 'failed' ? "Couldn't copy" : 'Copy'}
+            </button>
+          </div>
+          <RunDetails
+            messageId={messageId}
+            block={block}
+            state={state}
+            agent={agent}
+            card={card}
+            onSaveAndRun={() => {
+              mainRef.current?.focus();
+              void start();
+            }}
+          />
+          <div className="ib-rb-acts">
+            <button
+              ref={mainRef}
+              type="button"
+              className={`ib-btn ${main.primary ? 'ib-pri' : ''}`}
+              disabled={!view || (!stopping && view.folder_missing)}
+              aria-disabled={unavailable || undefined}
+              title={waiting ? `Needs ${needs.join(' and ')}` : undefined}
+              onClick={() => {
+                if (unavailable) return;
+                void (stopping ? stop() : start());
+              }}
+              {...(stopping ? { 'data-run-card-stop': '' } : { 'data-run-start': '' })}
+            >
+              <Icon name={main.icon} />
+              {main.label}
+            </button>
+            <OpenInTerminalButton run={run} view={view} pressing={pressing} onPress={() => void terminal()} />
+          </div>
+        </>
+      )}
+      <p className="ib-rb-note" role="status" data-run-note="">
+        {note ?? ''}
+      </p>
+    </section>
+  );
+}

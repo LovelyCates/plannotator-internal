@@ -1,0 +1,42 @@
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/geist-mono";
+@import "tailwindcss";
+
+@plugin "tailwindcss-animate";
+
+/* Tell Tailwind where to scan for classes */
+@source "../ui/components/**/*.tsx";
+@source "../ui/hooks/**/*.ts";
+/* The shared chat window has no host in this app, so its classes stay out of this stylesheet. */
+@source not "../ui/components/chat/**";
+/* Comments beside the text has no host in this app either (components/comments). */
+@source not "../ui/components/comments/**";
+@source not "../ui/components/frame/**";
+@source "./*.tsx";
+@source "./components/**/*.tsx";
+
+@import "../ui/theme.css";
+@import "../ui/code-block.css";
+
+/* The code-file hover preview is not a <pre><code>, so the code-block rule misses
+   it. Its tokens carry their own theme colours; this supplies the default text
+   colour for the parts that have none. */
+.light .code-snippet-preview {
+  color: oklch(0.25 0.02 260) !important;
+}
+
+/* Annotation highlights moved to packages/ui/theme.css (shared with the
+   code-review description annotations). */
+
+/* Plan Diff Styles also moved to packages/ui/theme.css (imported above). */
+
+/* ========================================
+   Sidebar
+   ======================================== */
+
+.sidebar-tab-flag {
+  transition: transform 200ms ease, opacity 200ms ease;
+}
+.sidebar-tab-flag:hover {
+  transform: translateX(2px);
+}
