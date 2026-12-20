@@ -38,3 +38,6 @@ if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne 'bcc3bedef876f84
 源自 [backnotprop/plannotator v0.29.47](https://github.com/backnotprop/plannotator/releases/tag/v0.29.47)，固定 [49e02528a321598415cc82ee7446d8192a4e50f3](https://github.com/backnotprop/plannotator/tree/49e02528a321598415cc82ee7446d8192a4e50f3)。保留 [MIT](LICENSE-MIT) 与 [Apache-2.0](LICENSE-APACHE) 及原作者声明。本仓为独立快照。
 
 依次整合 001 去遥测、002 回归、003 原生安装替代版、004 OpenCode 本地插件、005 双版本、006 配置合并。交付前的产品树为 `09758215ec724c05b877d1fa179fc1d9d8c30721`。新增内容为本入口、原 README 副本与 [内部打包材料](internal-006/BUILD.md)。[相对上游的文件差异](internal-006/CHANGES.txt)。保留原工作流供查阅，仓库 Actions 已关闭，启用前须审查发布和凭据配置。
+
+
+Dependabot 和 Renovate 配置以非活动模板保存在 internal-006/automation/，避免自动创建更新分支。
